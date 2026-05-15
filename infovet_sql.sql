@@ -1,3 +1,8 @@
+-- Infovet
+-- Giovanni Pereira
+-- Matheus Paulo
+-- Marcus Vinicius
+
 CREATE DATABASE infovet;
 USE infovet; 
 
@@ -137,7 +142,6 @@ INSERT INTO telefone (ddd, numero) VALUES ('61','933777777');
 INSERT INTO telefone (ddd, numero) VALUES ('71','922888888');
 INSERT INTO telefone (ddd, numero) VALUES ('81','911999999');
 INSERT INTO telefone (ddd, numero) VALUES ('91','900000000');
-
 
 INSERT INTO usuario (nome,usuario,email,id_telefone,estado,cidade,pais)
 VALUES ('Giovanni Abreu','giovanni','gio@email.com',1,'SP','São Paulo','Brasil');
@@ -288,7 +292,6 @@ INNER JOIN dataset d
 ON c.id_dataset = d.id_dataset;
 
 
-
 -- 7 - Criação de Views a partir das Junções
 -- View usuario e telefone
 CREATE VIEW vw_usuario_telefone AS
@@ -350,3 +353,42 @@ INNER JOIN usuario u
 ON c.id_usuario = u.id_usuario
 INNER JOIN dataset d
 ON c.id_dataset = d.id_dataset;
+
+-- 8 - Consultas a partir das Views
+
+-- Com COUNT
+SELECT usuario, 
+		COUNT(dataset) AS total_datasets
+FROM vw_usuario_dataset
+GROUP BY usuario
+ORDER BY total_datasets DESC; 
+
+-- Com MAX, MIN e AVG
+SELECT
+MIN(LENGTH(mensagem)) AS menor_comentario,
+MAX(LENGTH(mensagem)) AS maior_comentario,
+AVG(LENGTH(mensagem)) AS media_comentario
+FROM vw_comentarios_dataset;
+
+
+-- inserts pra testar o select acima
+INSERT INTO comentario(id_comentario, id_usuario, id_dataset, data_criacao, mensagem) 
+VALUES (1, 1, 1, "2026-05-15", "Muito bom esse dataset")
+INSERT INTO comentario(id_comentario, id_usuario, id_dataset, data_criacao, mensagem) 
+VALUES (2, 1, 2, "2026-05-15", "Muito bom esse dataset tambem")
+
+
+-- Com IN
+SELECT * FROM vw_usuario_telefone
+WHERE ddd IN (11, 21)
+
+-- Com BETWEEN
+SELECT dataset FROM vw_comentarios_dataset
+WHERE data_criacao BETWEEN "2026-01-01" AND "2027-01-01";
+
+-- Com SUM
+SELECT usuario, SUM(LENGTH(mensagem)) AS total_caracteres_digitados
+FROM vw_comentarios_dataset
+GROUP BY usuario;
+
+-- 9 - Consultas com Subquery (SELECT dentro de SELECT)
