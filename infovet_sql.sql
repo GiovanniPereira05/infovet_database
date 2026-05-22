@@ -392,3 +392,176 @@ FROM vw_comentarios_dataset
 GROUP BY usuario;
 
 -- 9 - Consultas com Subquery (SELECT dentro de SELECT)
+
+
+-- Select para ver todos os usuarios que estão ligados a algum dataset
+SELECT nome, email 
+FROM usuario 
+WHERE id_usuario IN (
+    SELECT DISTINCT id_usuario 
+    FROM usuario_dataset
+);
+
+
+-- insert para testar o select abaixo
+INSERT categoria_modelo VALUES (1,1);
+
+-- Select para nome e descrição dos modelos com a categoria doenças veterinarias
+SELECT nome, descricao 
+FROM modelo 
+WHERE id_modelo IN (
+    SELECT id_modelo 
+    FROM categoria_modelo 
+    WHERE id_categoria = (
+        SELECT id_categoria 
+        FROM categoria 
+        WHERE nome = 'Doenças Veterinárias'
+    )
+);
+
+-- Select para ver o comentário mais recente
+SELECT id_usuario, mensagem, data_criacao
+FROM comentario c1
+WHERE data_criacao = (
+    SELECT MAX(data_criacao) 
+    FROM comentario c2 
+    WHERE c2.id_usuario = c1.id_usuario
+);
+
+
+-- Select para ver o total de datasets de cada usuario
+SELECT 
+    nome, 
+    (SELECT COUNT(*) 
+     FROM usuario_dataset ud 
+     WHERE ud.id_usuario = u.id_usuario) AS total_datasets
+FROM usuario u;
+
+-- Select para ver os datasets que não possuem arquivos
+SELECT nome, descricao 
+FROM dataset 
+WHERE id_dataset NOT IN (
+    SELECT id_dataset 
+    FROM dataset_arquivos
+);
+
+-- 10 - Criação de Índices (INDEX)
+
+CREATE INDEX idx_usuario_email ON usuario(email);
+CREATE INDEX idx_dataset_nome ON dataset(nome);
+CREATE INDEX idx_dataset_descricao ON dataset(descricao);
+CREATE INDEX idx_usuario_localizacao ON usuario(estado, cidade);
+CREATE INDEX idx_comentario_data ON comentario(data_criacao);
+
+-- 11 - Procedures
+
+-- Procedure para verificar os datasets que mais são comentados de cima pra baixo
+DELIMITER //
+
+CREATE PROCEDURE proc_datasets_populares()
+BEGIN
+    SELECT 
+        d.nome, 
+        COUNT(c.id_comentario) AS total_comentarios
+    FROM dataset d
+    LEFT JOIN comentario c ON d.id_dataset = c.id_dataset
+    GROUP BY d.id_dataset
+    ORDER BY total_comentarios DESC
+    LIMIT 5;
+END //
+
+DELIMITER ;
+
+CALL proc_datasets_populares;
+
+
+
+
+
+-- Procedure para verificar os dados do usuario pelo nick de usuario 
+DELIMITER //
+
+CREATE PROCEDURE proc_perfil_usuario(IN p_usuario VARCHAR(30))
+BEGIN
+    SELECT nome, email, estado, cidade 
+    FROM usuario 
+    WHERE usuario = p_usuario;
+END //
+
+DELIMITER ;
+
+CALL proc_perfil_usuario("Giovanni");
+
+
+
+
+
+-- Procedure para verificar os arquivos que são do tipo escrito
+DELIMITER //
+
+CREATE PROCEDURE proc_arquivos_por_tipo(IN p_tipo VARCHAR(10))
+BEGIN
+    SELECT nome, caminho 
+    FROM arquivo 
+    WHERE tipo = p_tipo;
+END //
+
+DELIMITER ;
+
+INSERT INTO arquivo (nome, tipo, caminho) 
+VALUES ('Relatório de Vacinação', '.json', 'drive/docs/vacinas_2024.pdf');
+
+
+CALL proc_arquivos_por_tipo(".json");
+
+
+
+
+
+-- Procedure para verificar os telefones de um certo DDD
+DELIMITER //
+
+CREATE PROCEDURE proc_buscar_por_ddd(IN p_ddd VARCHAR(3))
+BEGIN
+    SELECT * FROM telefone WHERE ddd = p_ddd;
+END //
+
+DELIMITER ;
+
+CALL proc_buscar_por_ddd(11);
+
+
+
+
+
+-- Procedure para buscar os usuarios que não moram no brasil
+DELIMITER //
+
+CREATE PROCEDURE proc_buscar_internacional()
+BEGIN
+	SELECT * FROM usuario WHERE pais != "Brasil";
+END //
+
+DELIMITER ;
+
+INSERT INTO usuario (nome, usuario, email, id_telefone, estado, cidade, pais)
+VALUES ("Derek", "The Rek", "Derek@gmail.com", 7, "FL", "Orlando", "EUA");
+
+CALL proc_buscar_internacional()
+
+-- 12 - Funções
+
+
+-- 13 - Triggers
+
+
+-- 14 - Triggers que chamam Funções ou Procedures
+
+
+-- 15 - Transações
+
+
+-- 16 - Backups do Banco de Dados
+
+
+
