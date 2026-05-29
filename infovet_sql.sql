@@ -531,9 +531,6 @@ DELIMITER ;
 CALL proc_buscar_por_ddd(11);
 
 
-
-
-
 -- Procedure para buscar os usuarios que não moram no brasil
 DELIMITER //
 
@@ -554,6 +551,38 @@ CALL proc_buscar_internacional()
 
 -- 13 - Triggers
 
+-- Trigger para colocar automatico a data no comentário se n colocar
+DELIMITER // 
+
+CREATE TRIGGER trg__data_comentario
+BEFORE INSERT ON comentario_dataset
+FOR EACH ROW
+BEGIN
+    IF NEW.data_criacao IS NULL OR NEW.data_criacao = '0000-00-00' THEN
+        SET NEW.data_criacao = CURDATE();
+    END IF;
+END //
+
+DELIMITER ;
+
+-- Trigger para validar se o email tem @
+DELIMITER //
+
+CREATE TRIGGER trg_valida_email
+BEFORE INSERT ON usuario
+FOR EACH ROW
+BEGIN
+    IF NEW.email NOT LIKE '%@%' THEN
+        SIGNAL SQLSTATE '45000' 
+        SET MESSAGE_TEXT = 'Erro: O formato do e-mail inserido é inválido.';
+    END IF;
+END //
+
+DELIMITER ;
+
+DESC usuario
+INSERT INTO usuario (nome,usuario,email,id_telefone,estado,cidade,pais)
+VALUES ('teste','testeusuario','emailinvalidosemarroba',1,'SP','São Paulo','Brasil');
 
 -- 14 - Triggers que chamam Funções ou Procedures
 
