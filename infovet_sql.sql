@@ -373,14 +373,14 @@ FROM vw_comentarios_dataset;
 
 -- inserts pra testar o select acima
 INSERT INTO comentario(id_comentario, id_usuario, id_dataset, data_criacao, mensagem) 
-VALUES (1, 1, 1, "2026-05-15", "Muito bom esse dataset")
+VALUES (1, 1, 1, "2026-05-15", "Muito bom esse dataset");
 INSERT INTO comentario(id_comentario, id_usuario, id_dataset, data_criacao, mensagem) 
-VALUES (2, 1, 2, "2026-05-15", "Muito bom esse dataset tambem")
+VALUES (2, 1, 2, "2026-05-15", "Muito bom esse dataset tambem");
 
 
 -- Com IN
 SELECT * FROM vw_usuario_telefone
-WHERE ddd IN (11, 21)
+WHERE ddd IN (11, 21);
 
 -- Com BETWEEN
 SELECT dataset FROM vw_comentarios_dataset
@@ -544,9 +544,101 @@ DELIMITER ;
 INSERT INTO usuario (nome, usuario, email, id_telefone, estado, cidade, pais)
 VALUES ("Derek", "The Rek", "Derek@gmail.com", 7, "FL", "Orlando", "EUA");
 
-CALL proc_buscar_internacional()
+CALL proc_buscar_internacional();
+
+
+
+
+
+
+
 
 -- 12 - Funções
+
+-- Função que valida e formata o telefone
+DELIMITER //
+
+CREATE FUNCTION fn_format_tel(p_ddd VARCHAR(3), p_numero VARCHAR(9))
+RETURNS VARCHAR(15)
+DETERMINISTIC
+BEGIN
+    SET p_ddd = TRIM(p_ddd);
+    SET p_numero = TRIM(p_numero);
+    
+    IF p_ddd REGEXP '^[0-9]{2}$' AND p_numero REGEXP '^[0-9]{9}$' THEN
+        RETURN CONCAT('(', p_ddd, ') ', SUBSTRING(p_numero, 1, 5), '-', SUBSTRING(p_numero, 6, 4));
+    ELSE
+        RETURN NULL;
+    END IF;
+END //
+
+DELIMITER ;
+
+
+-- Função pra padronizar a extensão do arquivo Ex: .csv -> CSV
+DELIMITER //
+
+CREATE FUNCTION fn_padroniza_extensao(p_tipo VARCHAR(10))
+RETURNS VARCHAR(10)
+DETERMINISTIC
+BEGIN
+    IF LEFT(p_tipo, 1) = '.' THEN
+        RETURN UPPER(SUBSTRING(p_tipo, 2));
+    ELSE
+        RETURN UPPER(p_tipo);
+    END IF;
+END //
+
+DELIMITER ;
+
+
+-- Função que retorna a quantidade de datasets que o usuario tem
+DELIMITER //
+
+CREATE FUNCTION fn_total_datasets_usuario(p_id_usuario BIGINT)
+RETURNS INT
+READS SQL DATA
+BEGIN
+    DECLARE v_total INT;
+    SELECT COUNT(*) INTO v_total 
+    FROM usuario_dataset 
+    WHERE id_usuario = p_id_usuario;
+    RETURN v_total;
+END //
+
+DELIMITER ;
+
+
+--  Função que retorna a quantidade de comentários que um dataset possui
+DELIMITER //
+CREATE FUNCTION fn_total_comentarios_dataset(p_id_dataset BIGINT)
+RETURNS INT
+READS SQL DATA
+BEGIN
+    DECLARE v_total INT;
+    SELECT COUNT(*) INTO v_total 
+    FROM comentario 
+    WHERE id_dataset = p_id_dataset;
+    RETURN v_total;
+END //
+DELIMITER ;
+
+
+-- Função que retorna a quantidade de arquivos estão associados aquele dataset
+DELIMITER //
+CREATE FUNCTION fn_total_arquivos_dataset(p_id_dataset BIGINT)
+RETURNS INT
+READS SQL DATA
+BEGIN
+    DECLARE v_total INT;
+    SELECT COUNT(*) INTO v_total 
+    FROM dataset_arquivos 
+    WHERE id_dataset = p_id_dataset;
+    RETURN v_total;
+END //
+DELIMITER ;
+
+
 
 
 -- 13 - Triggers
@@ -565,6 +657,8 @@ END //
 
 DELIMITER ;
 
+
+
 -- Trigger para validar se o email tem @
 DELIMITER //
 
@@ -580,17 +674,215 @@ END //
 
 DELIMITER ;
 
-DESC usuario
-INSERT INTO usuario (nome,usuario,email,id_telefone,estado,cidade,pais)
-VALUES ('teste','testeusuario','emailinvalidosemarroba',1,'SP','São Paulo','Brasil');
+
+
+-- Trigger que verifica se está tentando comentar um link
+DELIMITER //
+
+CREATE TRIGGER trg_modera_conteudo_comentario
+BEFORE INSERT ON comentario
+FOR EACH ROW
+BEGIN
+    IF NEW.mensagem LIKE '%http%' OR NEW.mensagem LIKE '%www.%' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Erro: Não é permitido inserir links ou URLs nos comentários.';
+    END IF;
+END //
+
+DELIMITER ;
+
+
+-- Trigger que verifica se o ddd internacional tem tamanho 2 ou não
+DELIMITER //
+
+CREATE TRIGGER trg_valida_telefone_internacional
+BEFORE INSERT ON usuario
+FOR EACH ROW
+BEGIN
+    DECLARE v_ddd VARCHAR(3);
+    
+    SELECT ddd INTO v_ddd 
+    FROM telefone 
+    WHERE id_telefone = NEW.id_telefone;
+    
+    IF NEW.pais <> 'Brasil' AND LENGTH(v_ddd) <= 2 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Erro: Usuários internacionais devem possuir um formato de telefone/DDI compatível.';
+    END IF;
+END //
+
+DELIMITER ;
+
+
+-- Trigger que valida o nickname do usuario não podendo ser curto demais nem ter espaço
+DELIMITER //
+
+CREATE TRIGGER trg_valida_usuario
+BEFORE INSERT ON usuario
+FOR EACH ROW
+BEGIN
+    -- Verifica tamanho mínimo e espaços
+    IF LENGTH(NEW.usuario) < 4 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Erro: O nome de usuário (login) deve ter pelo menos 4 caracteres.';
+    ELSEIF NEW.usuario LIKE '% %' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Erro: O nome de usuário não pode conter espaços.';
+    END IF;
+END //
+
+DELIMITER ;
+
+
 
 -- 14 - Triggers que chamam Funções ou Procedures
 
+-- Trigger que chama a função de validar e formatar telefone
+DELIMITER //
+
+CREATE TRIGGER trg_formata_telefone
+BEFORE INSERT ON telefone
+FOR EACH ROW
+BEGIN
+    IF fn_format_tel(NEW.ddd, NEW.numero) IS NULL THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Erro: DDD deve ter 2 dígitos e número deve ter 9 dígitos numéricos.';
+    END IF;
+END //
+
+DELIMITER ;
+
+
+-- Trigger que chama a função de padronizar extensão do arquivo
+DELIMITER //
+
+CREATE TRIGGER trg_padroniza_extensao
+BEFORE INSERT ON arquivo
+FOR EACH ROW
+BEGIN
+    SET NEW.tipo = fn_padroniza_extensao(NEW.tipo);
+END //
+
+DELIMITER ;
+
+
+-- Trigger que chama a função que retorna a quantidade de datasets que o usuario tem e verifica se já não atingiu o maximo permitido
+DELIMITER //
+
+CREATE TRIGGER trg_limite_datasets
+BEFORE INSERT ON usuario_dataset
+FOR EACH ROW
+BEGIN
+    IF fn_total_datasets_usuario(NEW.id_usuario) >= 1000 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Erro: Este usuário atingiu o limite máximo de datasets permitidos.';
+    END IF;
+END //
+
+DELIMITER ;
+
+
+-- Trigger que chama a função que retorna a quantidade de arquivos num dataset e verifica se não atingiu um limite estipulado 
+DELIMITER //
+CREATE TRIGGER trg_limite_arquivos_dataset
+BEFORE INSERT ON dataset_arquivos
+FOR EACH ROW
+BEGIN
+    IF fn_total_arquivos_dataset(NEW.id_dataset) >= 100 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Erro: Este dataset já atingiu o limite máximo de 100 arquivos associados.';
+    END IF;
+END //
+DELIMITER ;
+
+-- Trigger que valida se o dataset associado ao novo comentário já não passou do limite aceitável usando a função 'fn_total_comentarios_dataset'
+DELIMITER //
+CREATE TRIGGER trg_limite_comentarios_dataset
+BEFORE INSERT ON comentario
+FOR EACH ROW
+BEGIN
+    IF fn_total_comentarios_dataset(NEW.id_dataset) >= 5000 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Erro: Esta base de dados atingiu o limite máximo de 5000 comentários.';
+    END IF;
+END //
+DELIMITER ;
 
 -- 15 - Transações
 
+START TRANSACTION;
+
+INSERT INTO telefone (ddd, numero) 
+VALUES ('11', '912345678');
+
+SET @ultimo_tel = LAST_INSERT_ID();
+
+INSERT INTO usuario (nome, usuario, email, id_telefone, estado, cidade, pais)
+VALUES ('Marcos Vinicius', 'marcosv', 'marcos@email.com', @ultimo_tel, 'SP', 'São Paulo', 'Brasil');
+
+COMMIT;
+
+
+
+START TRANSACTION;
+
+INSERT INTO dataset (nome, descricao)
+VALUES ('Doenças Aviárias', 'Dados clínicos de aves domésticas');
+
+SET @ultimo_dataset = LAST_INSERT_ID();
+
+INSERT INTO usuario_dataset (id_usuario, id_dataset)
+VALUES (1, @ultimo_dataset);
+
+COMMIT;
+
+
+
+START TRANSACTION;
+
+INSERT INTO comentario (
+    id_usuario,
+    id_dataset,
+    data_criacao,
+    mensagem
+)
+VALUES (
+    1,
+    1,
+    CURDATE(),
+    'Dataset muito útil para pesquisas veterinárias.'
+);
+
+COMMIT;
+
+
+
+START TRANSACTION;
+
+INSERT INTO arquivo (nome, tipo, caminho)
+VALUES ('Base_Aves', '.csv', 'datasets/aves/base_aves.csv');
+
+SET @ultimo_arquivo = LAST_INSERT_ID();
+
+INSERT INTO dataset_arquivos (id_dataset, id_arquivo)
+VALUES (1, @ultimo_arquivo);
+
+COMMIT;
+
+
+
+START TRANSACTION;
+
+INSERT INTO categoria (nome, descrição)
+VALUES ('Dermatologia', 'Doenças e tratamentos dermatológicos');
+
+SET @ultima_categoria = LAST_INSERT_ID();
+
+INSERT INTO categoria_modelo (id_categoria, id_modelo)
+VALUES (@ultima_categoria, 1);
+
+COMMIT;
 
 -- 16 - Backups do Banco de Dados
-
 
 
