@@ -883,6 +883,26 @@ VALUES (@ultima_categoria, 1);
 
 COMMIT;
 
+/*
 -- 16 - Backups do Banco de Dados
 
+-- Backups pra fazer no terminal
+Backup 1 - Backup Completo do banco
+mysqldump -u root infovet > C:\Users\aluno\Downloads\testeBackups\backup_completo_infovet.sql
 
+
+-- Backup 2 - Backup apenas da estrutura (sem registros)
+mysqldump -u root --no-data infovet > C:\Users\aluno\Downloads\testeBackups\backup_estrutura_infovet.sql
+
+
+-- Backup 3 - Backup apenas dos dados (sem CREATE TABLE)
+mysqldump -u root --no-create-info infovet > C:\Users\aluno\Downloads\testeBackups\backup_dados_infovet.sql
+
+
+-- Backup 4 - Backup Parcial de tabelas específicas
+mysqldump -u root infovet usuario telefone dataset > C:\Users\aluno\Downloads\testeBackups\backup_parcial_usuarios_datasets.sql
+
+
+-- Backup 5 - Backup Parcial de comentários
+mysqldump -u root infovet comentario comentario_dataset comentario_modelo > C:\Users\aluno\Downloads\testeBackups\backup_comentarios.sql
+*/
